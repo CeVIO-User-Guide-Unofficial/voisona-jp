@@ -1,0 +1,28 @@
+name: Periodical VoiSona Docs Crawler
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8 * * 1,3,6'
+  push:
+    branches: [main]
+    paths: ['voisona_spider.py', '.github/workflows/crawl.yml', 'requirements.txt', 'start.sh']
+permissions:
+  contents: write
+concurrency: voisona-jp
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v
+      - run: bash start.sh
+      - run: python voisona_spider.py --offline && git diff --exit-code --stat -- docs
+      - run: git push origin HEAD:main
+      - if: failure()
+        run: cat docs/errors.json || true
